@@ -1,0 +1,104 @@
+{
+ "401": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+   "type": "minimax",
+   "device": "default"
+  }
+ },
+ "402": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+  }
+ },
+ "403": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "minimax_h3_image.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "404": {
+  "class_type": "MiniMaxMusic3TextEncode",
+  "inputs": {
+   "clip": [
+    "401",
+    0
+   ],
+   "caption": "",
+   "lyrics": "",
+   "seed": 0,
+   "max_duration": 120,
+   "cfg_scale": 3,
+   "top_k": 50
+  }
+ },
+ "405": {
+  "class_type": "EmptyMiniMaxMusic3LatentAudio",
+  "inputs": {
+   "seconds": 120,
+   "batch_size": 1
+  }
+ },
+ "406": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "404",
+    0
+   ]
+  }
+ },
+ "407": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "403",
+    0
+   ],
+   "seed": 0,
+   "steps": 20,
+   "cfg": 1,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "positive": [
+    "404",
+    0
+   ],
+   "negative": [
+    "406",
+    0
+   ],
+   "latent_image": [
+    "405",
+    0
+   ],
+   "denoise": 1
+  }
+ },
+ "408": {
+  "class_type": "VAEDecodeAudio",
+  "inputs": {
+   "samples": [
+    "407",
+    0
+   ],
+   "vae": [
+    "402",
+    0
+   ]
+  }
+ },
+ "409": {
+  "class_type": "SaveAudio",
+  "inputs": {
+   "audio": [
+    "408",
+    0
+   ],
+   "filename_prefix": "audio/ComfyUI"
+  }
+ }
+}
