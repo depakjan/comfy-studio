@@ -39,8 +39,10 @@ def test_node_not_installed():
 
 def test_unknown_input():
     g = load("h3_image_base.api.json")
-    g["307"]["inputs"]["bogus"] = 1
-    assert any("unknown input 'bogus'" in p for p in validate(g, OI))
+    g["307"]["inputs"]["bogus"] = 1                       # frontend-only widget value: ignored, like ComfyUI
+    assert not any("bogus" in p for p in validate(g, OI))
+    g["307"]["inputs"]["bogus_link"] = ["305", 0]          # undeclared link: real problem
+    assert any("unknown input 'bogus_link'" in p for p in validate(g, OI))
     g = load("h3_r2v_base.api.json")
     g["136"]["inputs"]["nogroup.x_0"] = ["187", 0]       # autogrow key with unknown group
     assert any("nogroup.x_0" in p for p in validate(g, OI))

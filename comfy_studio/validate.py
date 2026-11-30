@@ -30,7 +30,10 @@ def validate(graph: dict, object_info: dict) -> list[str]:
         for key, val in node.get("inputs", {}).items():
             group = key.split(".", 1)[0]
             if key not in specs and not ("." in key and group in specs):
-                problems.append(f"node {nid} ({cls}): unknown input '{key}'")
+                # ComfyUI ignores undeclared literal values (frontend-only widgets such as
+                # PixaromaFreeVram's FreeVramState); only an undeclared link is a real problem.
+                if is_link(val):
+                    problems.append(f"node {nid} ({cls}): unknown input '{key}'")
                 continue
             if is_link(val):
                 if val[0] not in graph:

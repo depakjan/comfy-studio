@@ -14,3 +14,7 @@
 - Round 2: every tool wrapped to run on a worker thread; _tts_mp3 safe inside a running loop; tests/test_server.py. 32 tests pass on mcp 2.3 and 1.30; reviewer ran a real call_tool through 1.30.
 - Plan fix: 7 keyframes blocked, not 8 (M3 needs only owner files).
 - Pending PC check: install, export the 2 API templates, comfy_check, real stills/keyframes/shots, real Neerja VO, real assembly.
+## 2026-11-30 — comfy_check false positive on frontend-only widgets
+- First real comfy_check (Roxy) flagged node 184 PixaromaFreeVram 'FreeVramState' on all 4 shots; the owner confirmed the same workflow runs in the UI. Cause: frontend-only widget values are exported but undeclared in /object_info, and ComfyUI ignores them at run time.
+- Fix: validate.py flags an undeclared input only when it is a link; literal values are skipped. Test updated (31 pass, 1 skipped).
+- Next: restart the comfy-studio MCP server (reload the session) and re-run comfy_check; then real stills/keyframes/shots.
