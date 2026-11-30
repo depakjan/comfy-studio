@@ -9,7 +9,7 @@ Local MCP server + CLI. Claude Code on the PC renders a `/video-script` project 
 
 ## One-time PC setup
 1. `git clone` this repo to `Print.Drip\tools\comfy-studio` (print-drip ignores `tools/*/`).
-2. Python 3.11+ and ffmpeg/ffprobe on PATH. `pip install -e tools/comfy-studio[dev]`.
+2. Python 3.11+ and ffmpeg/ffprobe on PATH. From the Print.Drip folder: `python -m pip install -e tools/comfy-studio[dev]` (use the same `python` that `.mcp.json` launches; check with `python -c "import comfy_studio"`).
 3. Start ComfyUI (default `http://127.0.0.1:8188`) with the MiniMax-H3 models installed.
 4. In ComfyUI export the API workflows described in [templates/README.md](templates/README.md) (`h3_image_base`, `h3_r2v_base`, optional `music3_base`) into `templates/`.
 5. The MCP entry is already in print-drip's root `.mcp.json` (`python -m comfy_studio.server`, env `COMFY_URL`, `PRINTDRIP_ROOT`). Restart Claude Code in the print-drip folder and approve the `comfy-studio` server.

@@ -9,3 +9,8 @@
 - Notes: mcp 2.x renamed FastMCP to MCPServer; server.py tries `mcp.server.fastmcp` then `mcp.server.mcpserver`. For dog-image-to-print the status shows 4 refs todo, 7 keyframes blocked, shots blocked, and M3 todo (its refs are both owner files), not 8 blocked as the plan said.
 - Pending PC check: export h3_image_base / h3_r2v_base (/ music3_base) into templates/; `comfy_check dog-image-to-print`; render REF-workshop; Roxy end to end; real Neerja VO; assembly on real H3 shots.
 - r2 fix: MCP tools now registered via anyio.to_thread wrapper (mcp 1.x runs sync tools inside the loop); audio._tts_mp3 safe inside a running loop (thread fallback); tests/test_server.py added. Plan: plans/2026-11-30-comfy-studio-r2.md.
+## 2026-11-30 — v0.1 built (build-loop: 2 Sonnet rounds, Opus PASS)
+- Round 1: all steps built, 30 offline tests. Opus FAIL on one item: with mcp 1.x, sync tools run on the server's event loop, so edge-tts asyncio.run crashed and wait/ffmpeg froze the server (mcp 2.x hides it by using threads).
+- Round 2: every tool wrapped to run on a worker thread; _tts_mp3 safe inside a running loop; tests/test_server.py. 32 tests pass on mcp 2.3 and 1.30; reviewer ran a real call_tool through 1.30.
+- Plan fix: 7 keyframes blocked, not 8 (M3 needs only owner files).
+- Pending PC check: install, export the 2 API templates, comfy_check, real stills/keyframes/shots, real Neerja VO, real assembly.
