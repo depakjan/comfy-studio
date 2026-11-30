@@ -1,0 +1,108 @@
+{
+ "301": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+   "type": "minimax",
+   "device": "default"
+  }
+ },
+ "302": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "minimax_h3_image_vae.safetensors"
+  }
+ },
+ "303": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "minimax_h3_image.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "304": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "img_00095_.png"
+  }
+ },
+ "305": {
+  "class_type": "MiniMaxH3ImageConditioning",
+  "inputs": {
+   "clip": [
+    "301",
+    0
+   ],
+   "vae": [
+    "302",
+    0
+   ],
+   "prompt": "",
+   "width": 0,
+   "height": 0,
+   "images.image_1": [
+    "304",
+    0
+   ]
+  }
+ },
+ "306": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "305",
+    0
+   ]
+  }
+ },
+ "307": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "303",
+    0
+   ],
+   "seed": 1,
+   "steps": 8,
+   "cfg": 1,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "positive": [
+    "305",
+    0
+   ],
+   "negative": [
+    "306",
+    0
+   ],
+   "latent_image": [
+    "305",
+    1
+   ],
+   "denoise": 1
+  }
+ },
+ "308": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "307",
+    0
+   ],
+   "vae": [
+    "302",
+    0
+   ]
+  }
+ },
+ "309": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "308",
+    0
+   ],
+   "filename_prefix": "ComfyUI"
+  }
+ }
+}

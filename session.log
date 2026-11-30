@@ -2,3 +2,15 @@
 - Purpose: Claude Code on the PC renders a /video-script project end to end through ComfyUI via a local MCP server (stills + keyframes with owner approval, guided H3 shots, Neerja edge-tts voiceover, music, ffmpeg edit).
 - Stack: Python 3.11+, FastMCP (stdio), httpx, edge-tts, Pillow, ffmpeg. Graphs are built by patching the owner's exported API templates.
 - Owner decisions: Microsoft voice en-IN-NeerjaNeural via free edge-tts; runs in Claude Code on the PC; own repo. Plan: plans/2026-11-30-comfy-studio.md.
+
+## 2026-11-30 — v0.1 built (Sonnet), offline tests pass
+- Built per plans/2026-11-30-comfy-studio.md steps 2-12: package `comfy_studio` (config, client, graph, validate, project, stills, shots, audio, assemble, review, server, CLI), 13 MCP tools, fake ComfyUI + fixtures, README, templates/README. Root `.mcp.json` and a tools/README.md row added in print-drip.
+- Tests: `pytest -q` 30 pass offline (graph edges, 4 validation kinds, client vs fake server, Roxy-style flow still -> approve -> keyframe -> shot -> wait -> fake VO -> assemble, 768-3 frame assembly = 31.875 s, VO audible at 0.6 s, review sheets).
+- Notes: mcp 2.x renamed FastMCP to MCPServer; server.py tries `mcp.server.fastmcp` then `mcp.server.mcpserver`. For dog-image-to-print the status shows 4 refs todo, 7 keyframes blocked, shots blocked, and M3 todo (its refs are both owner files), not 8 blocked as the plan said.
+- Pending PC check: export h3_image_base / h3_r2v_base (/ music3_base) into templates/; `comfy_check dog-image-to-print`; render REF-workshop; Roxy end to end; real Neerja VO; assembly on real H3 shots.
+- r2 fix: MCP tools now registered via anyio.to_thread wrapper (mcp 1.x runs sync tools inside the loop); audio._tts_mp3 safe inside a running loop (thread fallback); tests/test_server.py added. Plan: plans/2026-11-30-comfy-studio-r2.md.
+## 2026-11-30 — v0.1 built (build-loop: 2 Sonnet rounds, Opus PASS)
+- Round 1: all steps built, 30 offline tests. Opus FAIL on one item: with mcp 1.x, sync tools run on the server's event loop, so edge-tts asyncio.run crashed and wait/ffmpeg froze the server (mcp 2.x hides it by using threads).
+- Round 2: every tool wrapped to run on a worker thread; _tts_mp3 safe inside a running loop; tests/test_server.py. 32 tests pass on mcp 2.3 and 1.30; reviewer ran a real call_tool through 1.30.
+- Plan fix: 7 keyframes blocked, not 8 (M3 needs only owner files).
+- Pending PC check: install, export the 2 API templates, comfy_check, real stills/keyframes/shots, real Neerja VO, real assembly.
