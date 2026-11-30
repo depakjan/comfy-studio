@@ -71,6 +71,8 @@ def test_assemble_numbers(proj):
     # VO line 1 starts at 0.6 s and is louder than the quiet shot audio before it
     assert rms(out, 0.6, 1.4) > rms(out, 0.0, 0.5) * 2
     assert (proj / "render" / "assemble.log").read_text().startswith("ffmpeg")
+    v = next(x for x in j["streams"] if x["codec_type"] == "video")
+    assert (v["width"], v["height"]) == (1080, 1920)   # default output_size upscale
 
 
 def test_assemble_with_music_and_upscaled(proj):

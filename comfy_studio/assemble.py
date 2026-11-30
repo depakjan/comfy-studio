@@ -11,6 +11,7 @@ from .audio import find_music, run
 from .project import Project, ProjectError
 
 FPS = 24
+OUTPUT_SIZE = "1080x1920"  # comfy_settings.output_size; "source" keeps the shot size
 
 
 def probe(path: Path) -> dict:
@@ -31,7 +32,14 @@ def build_command(p: Project, drop: int, out: Path) -> tuple[list[str], float]:
         if not f.exists():
             raise ProjectError(f"shot{n}: {f} missing; approve a shot first")
     infos = [probe(f) for f in files]
-    w, h = infos[0]["w"], infos[0]["h"]
+    size = str((p.data.get("comfy_settings") or {}).get("output_size", OUTPUT_SIZE))
+    if size == "source":
+        w, h, sc = infos[0]["w"], infos[0]["h"], f"scale={infos[0]['w']}:{infos[0]['h']}"
+    else:
+        w, h = (int(x) for x in size.lower().split("x"))
+        # Lanczos upscale, fill the frame (crop the slight aspect difference), light sharpen.
+        sc = (f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,"
+              f"crop={w}:{h},unsharp=5:5:0.6:5:5:0.0")
     inputs: list[str] = []
     for f in files:
         inputs += ["-i", str(f)]
@@ -42,7 +50,7 @@ def build_command(p: Project, drop: int, out: Path) -> tuple[list[str], float]:
         d = drop if i > 0 else 0
         vd = (info["frames"] - d) / FPS
         total += vd
-        fc.append(f"[{i}:v]trim=start_frame={d},setpts=PTS-STARTPTS,fps={FPS},scale={w}:{h},setsar=1,format=yuv420p[v{i}]")
+        fc.append(f"[{i}:v]trim=start_frame={d},setpts=PTS-STARTPTS,fps={FPS},{sc},setsar=1,format=yuv420p[v{i}]")
         norm = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
         if info["audio"]:
             fc.append(f"[{i}:a]atrim=start={d / FPS:.6f}:end={d / FPS + vd:.6f},asetpts=PTS-STARTPTS,{norm},apad=whole_dur={vd:.6f}[a{i}]")

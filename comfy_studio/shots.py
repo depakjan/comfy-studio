@@ -34,8 +34,8 @@ def graph_for_shot(p: Project, n: int, base: dict, names: dict, seed: int, mid_g
     sh = p.shots[n]
     cs = p.data.get("comfy_settings", {})
     return build_shot(base, prompt=sh["prompt"], frames=int(sh["frames"]),
-                      width=int(cs.get("width", 768)), height=int(cs.get("height", 1344)),
-                      ref_image_size=cs.get("ref_image_size", "max"),
+                      width=cs.get("width"), height=cs.get("height"),
+                      ref_image_size=cs.get("ref_image_size"), upscale=cs.get("latent_upscale"),
                       ref_images=names["pictures"], ref_audios=names["audios"],
                       guides=names["guides"], seed=seed, prefix=f"comfy-studio/{p.slug}/shot{n}_s{seed}")
 

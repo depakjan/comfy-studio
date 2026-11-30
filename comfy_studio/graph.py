@@ -96,9 +96,9 @@ def _downstream(g: dict, start: str) -> set[str]:
     return out
 
 
-def build_shot(base: dict, *, prompt: str, frames: int, width: int = 768, height: int = 1344,
-               ref_image_size: str = "max", ref_images: list[str], ref_audios: list[str],
-               guides: list[tuple[str, int]], seed: int, prefix: str) -> dict:
+def build_shot(base: dict, *, prompt: str, frames: int, width: int | None = None,
+               height: int | None = None, ref_image_size: str | None = None, ref_images: list[str], ref_audios: list[str],
+               guides: list[tuple[str, int]], seed: int, prefix: str, upscale: dict | None = None) -> dict:
     g = copy.deepcopy(base)
     r = find_one(g, "MiniMaxH3ReferenceToVideo")
     ri = g[r]["inputs"]
@@ -114,8 +114,13 @@ def build_shot(base: dict, *, prompt: str, frames: int, width: int = 768, height
     if len(outs) != 1:
         raise GraphError(f"Expected one SaveVideo downstream of the KSampler, found {len(outs)}.")
     o = outs[0]
-    ri["prompt"], ri["width"], ri["height"] = prompt, int(width), int(height)
-    ri["length"], ri["ref_image_size"] = int(frames), ref_image_size
+    # width/height/ref_image_size: keep the template's values (ResolutionSelector links, 'match')
+    # unless the project overrides them. 768x1344 + 'max' ran out of VRAM on 12 GB with 5+ refs.
+    ri["prompt"], ri["length"] = prompt, int(frames)
+    if width is not None and height is not None:
+        ri["width"], ri["height"] = int(width), int(height)
+    if ref_image_size is not None:
+        ri["ref_image_size"] = ref_image_size
     for grp in ("ref_images", "ref_videos", "ref_video_audios", "ref_audios"):
         _drop_group(ri, grp)
     _prune_loaders(g)
@@ -135,7 +140,33 @@ def build_shot(base: dict, *, prompt: str, frames: int, width: int = 768, height
     g[z]["inputs"]["conditioning"] = prev
     g[s]["inputs"]["seed"] = int(seed)
     g[o]["inputs"]["filename_prefix"] = prefix
+    if upscale:
+        _add_upscale(g, ids, s, z, prev, seed, upscale)
     return g
+
+
+UPSCALE_MODEL = "minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors"
+UPSCALE_DEFAULTS = {"megapixels": 0.75, "denoise": 0.5, "steps": 4, "model": UPSCALE_MODEL}
+
+
+def _add_upscale(g: dict, ids: _Ids, s: str, z: str, positive: list, seed: int, opts: dict) -> None:
+    """Latent upscale pass (LBH-123-AI MinimaxH3LatentUpscaler3D): split A/V latent, upscale video,
+    re-join, short low-denoise refine, tiled decode. Saves time, not VRAM: keep megapixels modest."""
+    o = {**UPSCALE_DEFAULTS, **opts}
+    consumers = [(k, name) for k, n in g.items() for name, v in n.get("inputs", {}).items() if ri_link(v, s, 0)]
+    sep = ids.add("LTXVSeparateAVLatent", av_latent=[s, 0])
+    up = ids.add("MinimaxH3LatentUpscaler3D", latent=[sep, 0], model_name=o["model"], mode="megapixels",
+                 **{"mode.megapixels": float(o["megapixels"])}, align=32, enable_temporal_chunking=True,
+                 force_unload=True, device="cuda", precision="fp16")
+    cat = ids.add("LTXVConcatAVLatent", video_latent=[up, 0], audio_latent=[sep, 1])
+    k2 = ids.add("KSampler", seed=int(seed), steps=int(o["steps"]), cfg=1, sampler_name="euler",
+                 scheduler="simple", denoise=float(o["denoise"]), model=g[s]["inputs"]["model"],
+                 positive=positive, negative=[z, 0], latent_image=[cat, 0])
+    for k, name in consumers:
+        g[k]["inputs"][name] = [k2, 0]
+        if g[k]["class_type"] == "VAEDecode":
+            g[k]["class_type"] = "VAEDecodeTiled"
+            g[k]["inputs"].update(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
 
 
 def ri_link(v, node: str, slot: int) -> bool:

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from comfy_studio.graph import GraphError, build_music, build_shot, build_still, find_one
+from comfy_studio.graph import GraphError, build_music, build_shot, build_still, find_nodes, find_one
 
 FIX = Path(__file__).parent / "fixtures"
 IMG = json.loads((FIX / "h3_image_base.api.json").read_text())
@@ -37,12 +37,22 @@ def test_build_still_no_images():
     assert not any(k.startswith("images") for k in g[find_one(g, "MiniMaxH3ImageConditioning")]["inputs"])
 
 
+def test_build_shot_overrides():
+    g = build_shot(R2V, prompt="S", frames=9, width=768, height=1344, ref_image_size="max", ref_images=[],
+                   ref_audios=[], guides=[], seed=1, prefix="p")
+    ri = g[find_one(g, "MiniMaxH3ReferenceToVideo")]["inputs"]
+    assert (ri["width"], ri["height"], ri["ref_image_size"]) == (768, 1344, "max")
+
+
 def test_build_shot_wiring():
     g = build_shot(R2V, prompt="S", frames=175, ref_images=["p0.png", "p1.png", "p2.png"], ref_audios=["v.wav"],
                    guides=[("k0.png", 0), ("m.png", 72), ("k1.png", -1)], seed=11, prefix="pre")
     r = find_one(g, "MiniMaxH3ReferenceToVideo")
     ri = g[r]["inputs"]
-    assert (ri["prompt"], ri["width"], ri["height"], ri["length"], ri["ref_image_size"]) == ("S", 768, 1344, 175, "max")
+    base_ri = R2V[find_one(R2V, "MiniMaxH3ReferenceToVideo")]["inputs"]
+    # template values (ResolutionSelector links, 'match') are kept when nothing overrides them
+    assert (ri["prompt"], ri["length"]) == ("S", 175)
+    assert (ri["width"], ri["height"], ri["ref_image_size"]) == (base_ri["width"], base_ri["height"], base_ri["ref_image_size"])
     for i, n in enumerate(["p0.png", "p1.png", "p2.png"]):
         lid = ri[f"ref_images.ref_image_{i}"][0]
         assert g[lid] == {"class_type": "LoadImage", "inputs": {"image": n}}
@@ -91,3 +101,33 @@ def test_build_music():
     g = build_music(MUS, caption="C", seconds=34.0, seed=5, prefix="m")
     assert g["404"]["inputs"]["caption"] == "C" and g["404"]["inputs"]["max_duration"] == 34.0
     assert g["405"]["inputs"]["seconds"] == 34.0 and g["409"]["inputs"]["filename_prefix"] == "m"
+
+
+def test_build_shot_latent_upscale():
+    g = build_shot(R2V, prompt="S", frames=17, ref_images=["a.png"], ref_audios=[], guides=[("k.png", 0)],
+                   seed=5, prefix="p", upscale={"megapixels": 0.6})
+    r = find_one(g, "MiniMaxH3ReferenceToVideo")
+    s = [k for k in find_nodes(g, "KSampler") if g[k]["inputs"]["latent_image"] == [r, 1]][0]
+    sep = find_one(g, "LTXVSeparateAVLatent")
+    up = find_one(g, "MinimaxH3LatentUpscaler3D")
+    cat = find_one(g, "LTXVConcatAVLatent")
+    k2 = [k for k in find_nodes(g, "KSampler") if k != s][0]
+    assert g[sep]["inputs"]["av_latent"] == [s, 0]
+    assert g[up]["inputs"]["mode"] == "megapixels" and g[up]["inputs"]["mode.megapixels"] == 0.6
+    assert g[cat]["inputs"] == {"video_latent": [up, 0], "audio_latent": [sep, 1]}
+    k2i = g[k2]["inputs"]
+    assert k2i["latent_image"] == [cat, 0] and k2i["denoise"] == 0.5 and k2i["steps"] == 4
+    assert k2i["positive"] == g[s]["inputs"]["positive"] and k2i["model"] == g[s]["inputs"]["model"]
+    assert k2i["negative"] == g[s]["inputs"]["negative"] and k2i["seed"] == 5
+    assert not find_nodes(g, "VAEDecode")
+    dec = find_one(g, "VAEDecodeTiled")
+    assert g[dec]["inputs"]["samples"] == [k2, 0]
+    assert g[find_one(g, "VAEDecodeAudio")]["inputs"]["samples"] == [k2, 0]
+    # only the separator still reads the first sampler's output
+    users = [k for k, n in g.items() for v in n["inputs"].values() if v == [s, 0]]
+    assert users == [sep]
+
+
+def test_build_shot_no_upscale_by_default():
+    g = build_shot(R2V, prompt="S", frames=17, ref_images=[], ref_audios=[], guides=[], seed=1, prefix="p")
+    assert not find_nodes(g, "MinimaxH3LatentUpscaler3D") and len(find_nodes(g, "KSampler")) == 1

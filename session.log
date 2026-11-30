@@ -18,3 +18,11 @@
 - First real comfy_check (Roxy) flagged node 184 PixaromaFreeVram 'FreeVramState' on all 4 shots; the owner confirmed the same workflow runs in the UI. Cause: frontend-only widget values are exported but undeclared in /object_info, and ComfyUI ignores them at run time.
 - Fix: validate.py flags an undeclared input only when it is a link; literal values are skipped. Test updated (31 pass, 1 skipped).
 - Next: restart the comfy-studio MCP server (reload the session) and re-run comfy_check; then real stills/keyframes/shots.
+
+## 2026-11-30 — H3 shot VRAM fix + optional latent upscale pass
+- Root cause of the Roxy shot-4 OOM: build_shot forced 768x1344 and ref_image_size 'max' (2048 px refs), overriding the template's ResolutionSelector (9:16, 0.5 MP) and 'match'. ModelAttentionBackend (comfy kitchen) was already in the template and was not the problem.
+- Fix: build_shot keeps the template's width/height/ref_image_size unless comfy_settings sets width+height or ref_image_size.
+- assemble: per-shot scale+crop to comfy_settings.output_size (default 1080x1920, "source" keeps shot size), lanczos + light unsharp.
+- New optional pass, comfy_settings.latent_upscale = {megapixels 0.75, denoise 0.5, steps 4, model}: LTXVSeparateAVLatent -> MinimaxH3LatentUpscaler3D (LBH-123-AI pack, 3d_conv_v1 bf16) -> LTXVConcatAVLatent -> KSampler refine -> VAEDecodeTiled + VAEDecodeAudio. Off by default. Pack + checkpoint installed on the PC; the node loads only after a ComfyUI restart (pending PC check: object_info + one real render).
+- Tests: 34 pass, 1 skipped.
+- Real test (PC): Roxy shot 4 with all 6 refs at template settings rendered OK: 544x960, 209 frames, 299 s (was 10-15 min at 768x1344), peak GPU 11.6 GB. The old 4-ref limit is gone.
