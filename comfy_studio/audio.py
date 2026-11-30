@@ -33,8 +33,17 @@ def srt_time(t: float) -> str:
 
 def _tts_mp3(text: str, voice: str, rate: str, pitch: str, dest: Path) -> None:
     import edge_tts
-    try:
+    def go():
         asyncio.run(edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(str(dest)))
+    try:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            go()
+        else:  # called from inside a running loop (e.g. mcp 1.x sync tool): use a private thread
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(1) as ex:
+                ex.submit(go).result()
     except Exception as e:  # network, DNS, websocket rejection ...
         raise ProjectError(f"edge-tts failed ({type(e).__name__}: {e}). edge-tts needs internet access on the PC "
                            f"(it calls Microsoft's online service); check the connection or a VPN/firewall.") from e

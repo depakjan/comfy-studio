@@ -167,6 +167,20 @@ TOOLS = [comfy_status, comfy_check, project_status, render_still, render_stills,
          make_voiceover, make_music, assemble, review_sheet, interrupt]
 
 
+def _async(fn):
+    """Run a sync tool in a worker thread so it never blocks (or nests asyncio.run in) the MCP event loop."""
+    import functools
+    import inspect
+
+    import anyio.to_thread
+
+    @functools.wraps(fn)
+    async def run(**kw):
+        return await anyio.to_thread.run_sync(functools.partial(fn, **kw))
+    run.__signature__ = inspect.signature(fn)
+    return run
+
+
 def build_server():
     try:
         from mcp.server.fastmcp import FastMCP as Server  # mcp 1.x
@@ -175,7 +189,7 @@ def build_server():
     srv = Server("comfy-studio", instructions="Render a /video-script project through ComfyUI. Start with project_status(slug). "
                  "Long jobs: render_* returns at once, then call wait repeatedly.")
     for fn in TOOLS:
-        srv.tool()(fn)
+        srv.tool()(_async(fn))
     return srv
 
 
